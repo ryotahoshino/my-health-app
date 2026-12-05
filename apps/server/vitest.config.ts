@@ -22,9 +22,4 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 30000,
   },
-  // 依存のキャッシュはこのワークスペース専用の場所に置く。既定ではモノレポの
-  // ルート(node_modules/.vite)をクライアントと共有してしまい、キャッシュが
-  // 混ざるとテストの中身とは無関係に全ファイルが起動時エラー
-  // (Cannot read properties of undefined (reading 'config'))になることがある。
-  cacheDir: "./node_modules/.vite",
 });

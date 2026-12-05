@@ -10,8 +10,8 @@
     "generate:schema": "tsx scripts/generate-schema.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node -e \"require('node:fs').rmSync('node_modules/.vite',{recursive:true,force:true})\" && vitest run",
-    "test:watch": "node -e \"require('node:fs').rmSync('node_modules/.vite',{recursive:true,force:true})\" && vitest",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning ../../scripts/run-vitest.ts run",
+    "test:watch": "node --experimental-strip-types --disable-warning=ExperimentalWarning ../../scripts/run-vitest.ts",
     "dev:local": "tsx watch scripts/dev-local.ts",
     "measure:latency": "tsx --env-file-if-exists=.env.local scripts/measure-latency.ts"
   },

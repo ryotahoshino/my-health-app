@@ -67,7 +67,8 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   eslintConfigPrettier,
   {
-    files: ["apps/server/**/*.ts"],
+    // サーバーと、リポジトリ共通の作業スクリプト(テストの起動など)は Node 上で動く。
+    files: ["apps/server/**/*.ts", "scripts/**/*.{js,mjs}"],
     languageOptions: {
       globals: globals.node,
     },
