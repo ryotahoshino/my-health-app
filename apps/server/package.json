@@ -10,9 +10,10 @@
     "generate:schema": "tsx scripts/generate-schema.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "dev:local": "tsx watch scripts/dev-local.ts"
+    "test": "node -e \"require('node:fs').rmSync('node_modules/.vite',{recursive:true,force:true})\" && vitest run",
+    "test:watch": "node -e \"require('node:fs').rmSync('node_modules/.vite',{recursive:true,force:true})\" && vitest",
+    "dev:local": "tsx watch scripts/dev-local.ts",
+    "measure:latency": "tsx --env-file-if-exists=.env.local scripts/measure-latency.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",

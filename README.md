@@ -35,6 +35,9 @@ corepack yarn install
 
 ### 開発サーバーの起動
 
+初回は保存先の用意が必要(下の「データベース(保存先の起動)」を参照)。
+ネットワークなしで試すだけなら `dev:local` を使えば接続情報の設定も不要。
+
 ```bash
 # サーバーのGraphQLスキーマ(Pothos code-first)からSDLを生成
 corepack yarn workspace @my-health-app/server generate:schema
@@ -59,32 +62,91 @@ corepack yarn storybook
 (クライアントのコード生成はサーバーの実行中である必要はなく、静的な`schema.graphql`
 ファイルのみを入力とする)。
 
-### データベース
+### データベース(保存先の起動)
 
-記録の保存先は Postgres。本番は Neon(無料プラン)、テストとローカル開発は
-プロセス内で動く PGlite を使う(ネットワーク接続なしでテストできる)。
+記録の保存先は Postgres。**インストールするものは無く、Docker も不要**。用途によって3通りの
+起動方法がある。
 
-接続情報は環境変数 `DATABASE_URL` で渡す。`apps/server/.env.local` に置き、
-リポジトリには含めない(`.gitignore` 対象)。
+| 用途                     | 保存先                                        | 起動方法                                                  | 接続情報 |
+| ------------------------ | --------------------------------------------- | --------------------------------------------------------- | -------- |
+| 通常の開発・本番         | Neon(マネージド Postgres、無料プラン)         | `corepack yarn dev:server`                                | 必要     |
+| ネットワークなしで動かす | PGlite(プロセス内の Postgres、ファイル永続化) | `corepack yarn workspace @my-health-app/server dev:local` | 不要     |
+| テスト                   | PGlite(プロセス内、インメモリ)                | `corepack yarn workspace @my-health-app/server test`      | 不要     |
+
+PGlite は Postgres を WebAssembly にしたもので、サーバーのプロセス内で動く。別途DBを
+立てる必要がないため、ネットワークが無い場所でも開発・テストができる。
+
+#### 1. Neon を使う場合(通常の開発・本番)
+
+**初回のみ**: 接続先を用意して、スキーマと固定データを入れる。
 
 ```bash
-# apps/server/.env.local
-# DATABASE_URL=postgresql://<user>:<password>@<host>/<db>?sslmode=verify-full
+# 1) Neon(https://neon.com)でプロジェクトを作る(無料プラン、カード不要)
+#    リージョンは日本から近い Asia Pacific (Singapore) を選ぶ。東京リージョンは無い。
+#    リージョンは後から変更できないので最初に決める。
+
+# 2) 接続文字列を apps/server/.env.local に置く(.gitignore 対象。コミットされない)
+#    DATABASE_URL=postgresql://<user>:<password>@<host>/<db>?sslmode=verify-full
+
+# 3) スキーマを適用(未適用のものだけが順に適用される。何度実行しても安全)
+corepack yarn workspace @my-health-app/server migrate
+
+# 4) 固定データ(種目マスタ・食材)を投入(何度実行しても重複しない)
+corepack yarn workspace @my-health-app/server seed
+```
+
+接続文字列は Neon のダッシュボード、または CLI でも取得できる。
+
+```bash
+npx neon@latest auth                              # 初回のブラウザ認証
+npx neon@latest connection-string <ブランチ名> --project-id <プロジェクトID>
 ```
 
 `sslmode` は `verify-full` を指定する。Neon が発行する接続文字列は `sslmode=require` だが、
 `pg` の次のメジャー版ではこの値の意味が弱い検証に変わるため、現在と同じ強度を明示しておく
 (specs/004-database-migration/research.md #10)。
 
-スキーマの変更は `apps/server/migrations/` の番号付きSQLファイルで管理する。
-アプリの起動時にスキーマは作成されないため、接続先を用意したら次を実行する。
+**2回目以降**: 起動するだけでよい。
 
 ```bash
-# 未適用のスキーマ変更を順に適用(何度実行しても安全)
-corepack yarn workspace @my-health-app/server migrate
+corepack yarn dev:server
+```
 
-# 固定データ(種目マスタ・食材)の投入(何度実行しても重複しない)
-corepack yarn workspace @my-health-app/server seed
+接続情報が未設定・不正な場合は、起動時に環境変数名を含むメッセージで停止する。
+
+無料プランは**5分間アクセスが無いと保存先が自動で停止**し、次の操作で自動的に起きる。
+そのため放置後の最初の操作だけ 1〜2秒かかる(実測1.6秒)。2回目以降は数十ミリ秒。
+停止中もデータは保持される。
+
+#### 2. ネットワークなしで動かす場合
+
+```bash
+corepack yarn workspace @my-health-app/server dev:local
+```
+
+接続情報は不要。スキーマの適用と固定データの投入も起動時に自動で行う。
+データは `apps/server/data/local-pgdata`(`.gitignore` 対象)に残るので、停止しても次回も使える。
+消したいときはこのディレクトリを削除する。
+
+#### 3. スキーマを変更するとき
+
+スキーマは `apps/server/migrations/` の番号付きSQLファイルが唯一の定義元。
+アプリの起動時にスキーマは作成されない(共有DBに対して起動のたびにDDLを流さないため)。
+
+- 変更は**新しいファイルを追加**して表す(例: `0002_add_xxx.sql`)。適用済みのファイルは編集しない
+- 適用順はファイル名の昇順。1ファイルが1トランザクションで適用され、途中で失敗しても中途半端に残らない
+- 適用済みの一覧は `schema_migrations` テーブルが保持する
+- 適用は `migrate`(上記)。テストも同じ適用処理でスキーマを作るため、テスト用の定義は別に持たない
+
+#### 応答時間を測る
+
+保存先がネットワーク越しになるため、主要な操作の応答時間を測るスクリプトを用意している。
+
+```bash
+corepack yarn workspace @my-health-app/server measure:latency
+
+# 待機を挟んで、自動停止からの復帰も測る
+IDLE_SECONDS=360 corepack yarn workspace @my-health-app/server measure:latency
 ```
 
 ## テスト・Lint・フォーマット
