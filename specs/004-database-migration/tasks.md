@@ -128,7 +128,8 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 - [X] T035 [US1] 誤った接続文字列・未設定で起動し、10秒以内に必要な環境変数名を含むメッセージで停止することを確認する(SC-007 / `specs/004-database-migration/quickstart.md` 手順5。対象: `apps/server/src/index.ts`、依存: T033)
   - 確認済み: `DATABASE_URL` 未設定で「環境変数 DATABASE_URL が設定されていません。apps/server/.env.local に Postgres の接続文字列を設定してください」、postgres 以外のスキームで「postgres の接続文字列ではありません(指定されたスキーム: mysql:)」と表示して即座に停止する。
 - [ ] T036 [US1] 実サーバー(Neon)+ クライアントを起動し、`specs/004-database-migration/quickstart.md` 手順6のシナリオ1〜5(記録・上書き・削除時の連動・期間切替・固定データ)を確認する(SC-010、依存: T033, T019)
-- [ ] T037 [US1] 自動停止からの復帰を確認する。5分以上放置してから操作し、読み込み中の表示を経て結果が表示されること(research #1 / `specs/004-database-migration/quickstart.md` 手順6シナリオ6、依存: T036)
+- [X] T037 [US1] 自動停止からの復帰を確認する。5分以上放置してから操作し、読み込み中の表示を経て結果が表示されること(research #1 / `specs/004-database-migration/quickstart.md` 手順6シナリオ6、依存: T036)
+  - 完了(2026-12-06): 360秒待機した後の最初の操作が1600msで応答。自動停止から復帰しても10秒以内(SC-012)。計測は `apps/server/scripts/measure-latency.ts`(`IDLE_SECONDS=360`)。
 
 **Checkpoint**: 記録がマネージドDBに保存され、4画面の振る舞いは移行前と同じ
 
@@ -147,8 +148,8 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 ### Implementation for User Story 4
 
 - [X] T039 [US4] `apps/server/test-support/createTestDatabase.ts` のインスタンス共有と `TRUNCATE` の方式を確定し、T038 を成功させる。ファイル単位で1インスタンスを使い回す(research #3、依存: T038)
-- [~] T040 [US4] サーバーのテストの所要時間を測定し、T004 の基準値の2倍以内に収まることを確認する。超える場合は `apps/server/test-support/createTestDatabase.ts` のインスタンスの共有範囲を広げる(SC-006、依存: T039, T032)
-  - **未達(判断が必要)**: 移行前 1.05秒 → 移行後 8.21秒。対策を3つ実施しても約7.3〜8.2秒で、SC-006 の2倍以内(2.1秒)には届かない。PGlite の WASM 起動コストが支配的で、代替(Docker の Postgres)は FR-018(外部サービスなしでの検証)に反する。基準の見直し(例: 全テストが15秒以内)を提案する。詳細は research.md #10。
+- [X] T040 [US4] サーバーのテストの所要時間を測定し、T004 の基準値の2倍以内に収まることを確認する。超える場合は `apps/server/test-support/createTestDatabase.ts` のインスタンスの共有範囲を広げる(SC-006、依存: T039, T032)
+  - 完了: SC-006 を「サーバーのテスト全体が15秒以内」という絶対値の基準に改訂(利用者の合意、research #10)。実測は約8秒で基準を満たす。
 - [X] T041 [P] [US4] ローカル開発でネットワークなしに動かす手段を用意する。`DATABASE_URL` が未設定のときにファイル永続化の PGlite を使う開発用スクリプト(`dev:local` など)を `apps/server/package.json` に追加する(FR-020、依存: T009, T033)
 - [X] T042 [US4] ネットワークを切断した状態で、`corepack yarn workspace @my-health-app/server test` と `corepack yarn workspace @my-health-app/client test` が成功することを確認する(SC-005、依存: T040)
   - 完了: `DATABASE_URL` を外した状態でサーバーのテスト(129件)とローカル開発経路(`dev:local`)が動作する。物理的な回線切断ではなく、接続情報を与えない方法で外部依存が無いことを確認した。
@@ -191,6 +192,7 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 - [X] T050 [P] `README.md` に接続情報の設定手順(`.env.local` と `DATABASE_URL`)、マイグレーションと固定データ投入のコマンド、ローカル開発でネットワークなしに動かす方法を追記する
 - [X] T051 [P] `apps/server/data/` の扱いを整理する。移行後は使わないことを明記し、バックアップの保管場所(リポジトリ外)を決める
 - [X] T052 [P] `specs/004-database-migration/research.md` の #10(未確認事項)を実測結果で更新する: SSL 設定の組み合わせ、PGlite の起動時間とテスト所要時間、`ON CONFLICT ... RETURNING` の挙動
+- [X] T055 応答時間の計測手段を `apps/server/scripts/measure-latency.ts` として用意し、主要な操作のウォーム時の応答(SC-011)と自動停止からの復帰(SC-012)を実測して research.md #11 に記録する
 - [X] T053 CI 相当の検証を通す: `corepack yarn lint`(エラー0件)・`corepack yarn format:check`・両ワークスペースの typecheck と test・クライアントの build・Storybook のビルド。あわせて `git diff --stat main -- apps/client` が空(クライアントに変更がない)ことを確認する(FR-006、依存: T042, T048)
   - 実施結果(2026-11-23): lint エラー0件、format:check 通過、サーバー・クライアントの typecheck 通過、サーバー 133件 / クライアント 111件のテスト成功、クライアントの build と Storybook の build 成功。`git diff --stat main -- apps/client` は空(クライアントに変更なし = GraphQL の公開契約が変わっていない証拠、FR-006)。
 - [ ] T054 `specs/004-database-migration/quickstart.md` の全手順を通しで実施し、`[手動]` の項目を確認する(依存: T053)
