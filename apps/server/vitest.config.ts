@@ -16,16 +16,15 @@ export default defineConfig({
     },
   },
   test: {
-    // テスト用DB(PGlite)はプロセス内で Postgres を起動するため、インスタンスの
-    // 生成が最も重い。ファイルごとにモジュールを隔離しない設定にすると、同じワーカー内の
-    // テストファイルが1つのインスタンスを共有でき、起動回数を減らせる
+    // PGlite のインスタンス起動(WASM の Postgres の立ち上げ)は環境によって数秒かかり、
+    // 既定の5秒では最初のテストがタイムアウトする。起動を待てる余裕を持たせる
     // (specs/004-database-migration/research.md #3)。
-    // テストごとの独立性は、記録テーブルを空にする reset() で担保する。
-    isolate: false,
-    pool: "forks",
-    poolOptions: {
-      // 1つのプロセスで全ファイルを実行し、PGlite の起動を1回に抑える。
-      forks: { singleFork: true },
-    },
+    testTimeout: 30000,
+    hookTimeout: 30000,
   },
+  // 依存のキャッシュはこのワークスペース専用の場所に置く。既定ではモノレポの
+  // ルート(node_modules/.vite)をクライアントと共有してしまい、キャッシュが
+  // 混ざるとテストの中身とは無関係に全ファイルが起動時エラー
+  // (Cannot read properties of undefined (reading 'config'))になることがある。
+  cacheDir: "./node_modules/.vite",
 });

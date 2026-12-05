@@ -69,8 +69,12 @@ corepack yarn storybook
 
 ```bash
 # apps/server/.env.local
-# DATABASE_URL=postgresql://<user>:<password>@<host>/<db>?sslmode=require
+# DATABASE_URL=postgresql://<user>:<password>@<host>/<db>?sslmode=verify-full
 ```
+
+`sslmode` は `verify-full` を指定する。Neon が発行する接続文字列は `sslmode=require` だが、
+`pg` の次のメジャー版ではこの値の意味が弱い検証に変わるため、現在と同じ強度を明示しておく
+(specs/004-database-migration/research.md #10)。
 
 スキーマの変更は `apps/server/migrations/` の番号付きSQLファイルで管理する。
 アプリの起動時にスキーマは作成されないため、接続先を用意したら次を実行する。

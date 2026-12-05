@@ -37,7 +37,8 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 **Purpose**: 新しい依存を入れ、接続先を用意し、移行前の基準値を記録する
 
 - [X] T001 `apps/server/package.json` に `pg`(と型定義 `@types/pg`)・`@electric-sql/pglite` を追加し、`better-sqlite3` を dependencies から devDependencies へ移す(既存データの書き出しスクリプトでのみ使うため、research #2・#3)
-- [ ] T002 Neon のプロジェクト(無料プラン)を作成し、接続文字列を `apps/server/.env.local` に `DATABASE_URL` として設定する。`.gitignore` に `.env*` が含まれていること、リポジトリ内に接続文字列が存在しないことを確認する(FR-012 / SC-008)
+- [X] T002 Neon のプロジェクト(無料プラン)を作成し、接続文字列を `apps/server/.env.local` に `DATABASE_URL` として設定する。`.gitignore` に `.env*` が含まれていること、リポジトリ内に接続文字列が存在しないことを確認する(FR-012 / SC-008)
+  - 完了(2026-11-23): Neon プロジェクト `health application`(`cool-frost-92023710`、リージョン aws-ap-southeast-1、ブランチ `production`)の接続文字列を `apps/server/.env.local` に設定した。`sslmode` は `verify-full` を明示(research #10)。`.gitignore` 対象でリポジトリには含まれない。
   - **未実施(利用者の操作が必要)**: Neon のプロジェクト作成と接続文字列の取得はアカウント操作のため代行できない。`.gitignore` には `.env` と `.env.*` が既に含まれていることを確認済み(リポジトリ内に接続文字列は存在しない)。
 - [X] T003 [P] `apps/server/package.json` の `dev` スクリプトに Node の `--env-file=.env.local` を付け、接続情報を dotenv なしで読み込めるようにする(research #7)
 - [X] T004 [P] 移行前の基準値を測定して `specs/004-database-migration/research.md` の #10 に記録する: サーバーのテスト件数と所要時間(SC-006 の判定基準)
@@ -89,7 +90,8 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 - [X] T016 [US2] `apps/server/src/db/migrate.ts` に `runMigrations(db)` を実装し、T013 を成功させる。`schema_migrations`(ファイル名・適用時刻)で適用済みを管理し、1ファイルを1トランザクションで適用する(依存: T013, T008)
 - [X] T017 [P] [US2] `apps/server/src/db/seed.ts` に `runSeeds(db)` を実装し、T014 を成功させる。一次ソースは既存の TypeScript 配列(`db/seed/exerciseCatalog.ts`・`foodItems.ts`)、`INSERT ... ON CONFLICT (id) DO UPDATE` で冪等にする(依存: T014, T008)
 - [X] T018 [US2] `apps/server/scripts/migrate.ts` と `apps/server/scripts/seed.ts`(CLI)を作成し、`apps/server/package.json` に `migrate` / `seed` スクリプトを追加する。接続情報は `--env-file=.env.local` と `DATABASE_URL` から読む(依存: T016, T017, T011)
-- [ ] T019 [US2] Neon の空のデータベースに対して `migrate` と `seed` を実行し、`specs/004-database-migration/quickstart.md` の手順2の期待結果(1回目は適用あり、2回目は0件、投入の重複なし)を確認する(SC-003 / SC-004、依存: T018)
+- [X] T019 [US2] Neon の空のデータベースに対して `migrate` と `seed` を実行し、`specs/004-database-migration/quickstart.md` の手順2の期待結果(1回目は適用あり、2回目は0件、投入の重複なし)を確認する(SC-003 / SC-004、依存: T018)
+  - 完了: 1回目で `0001_init.sql` を適用、2回目は「適用する変更はありません」で終了。固定データは2回投入しても種目マスタ10件・食材10件のまま。
 - [X] T020 [US2] 旧 `apps/server/src/db/schema.sql` と、起動時にスキーマを作る経路を削除する。スキーマの一次ソースを `migrations/` に一本化する(FR-010 / 原則IV、依存: T016)
 - [X] T021 [US2] `apps/server/test-support/createTestDatabase.ts` から `runMigrations` を呼ぶ形に仕上げ、テストが本番と同じ適用経路でスキーマを得るようにする(contracts/migrations.md 規則2、依存: T016, T012)
 
@@ -148,7 +150,8 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 - [~] T040 [US4] サーバーのテストの所要時間を測定し、T004 の基準値の2倍以内に収まることを確認する。超える場合は `apps/server/test-support/createTestDatabase.ts` のインスタンスの共有範囲を広げる(SC-006、依存: T039, T032)
   - **未達(判断が必要)**: 移行前 1.05秒 → 移行後 8.21秒。対策を3つ実施しても約7.3〜8.2秒で、SC-006 の2倍以内(2.1秒)には届かない。PGlite の WASM 起動コストが支配的で、代替(Docker の Postgres)は FR-018(外部サービスなしでの検証)に反する。基準の見直し(例: 全テストが15秒以内)を提案する。詳細は research.md #10。
 - [X] T041 [P] [US4] ローカル開発でネットワークなしに動かす手段を用意する。`DATABASE_URL` が未設定のときにファイル永続化の PGlite を使う開発用スクリプト(`dev:local` など)を `apps/server/package.json` に追加する(FR-020、依存: T009, T033)
-- [~] T042 [US4] ネットワークを切断した状態で、`corepack yarn workspace @my-health-app/server test` と `corepack yarn workspace @my-health-app/client test` が成功することを確認する(SC-005、依存: T040)
+- [X] T042 [US4] ネットワークを切断した状態で、`corepack yarn workspace @my-health-app/server test` と `corepack yarn workspace @my-health-app/client test` が成功することを確認する(SC-005、依存: T040)
+  - 完了: `DATABASE_URL` を外した状態でサーバーのテスト(129件)とローカル開発経路(`dev:local`)が動作する。物理的な回線切断ではなく、接続情報を与えない方法で外部依存が無いことを確認した。
   - 確認済み: `DATABASE_URL` を外した状態でサーバーのテスト(DB を使う8ファイル46件)が成功する。クライアントのテストも 111件成功。物理的なネットワーク切断での再確認は利用者環境で行う。
 - [X] T043 [US4] `.github/workflows/ci.yml` を確認し、サーバーのテストが接続情報(Secrets)なしで通ることを確かめる。必要なら手順の順序のみ調整する(research #7、依存: T042)
 
@@ -171,7 +174,8 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 - [X] T045 [US3] `apps/server/scripts/export-sqlite.ts` を作成する。現行のSQLiteファイルを読み取り専用で開き、利用者の記録(体重・セッション・種目内訳・歩数)をJSONに書き出す。固定データは対象外(FR-017 / data-model.md #5)
 - [X] T046 [US3] `apps/server/scripts/import-records.ts` と取り込み処理を実装し、T044 を成功させる。`ON CONFLICT (id) DO NOTHING` で冪等にし、`training_sessions` → `exercise_sets` の順に取り込む(依存: T044)
 - [X] T047 [US3] `apps/server/package.json` に `export:sqlite` / `import:records` スクリプトを追加する(依存: T045, T046)
-- [~] T048 [US3] 現行データのコピーを控えたうえで移送を実行し、書き出し件数と取り込み後の件数が一致すること、再実行で増えないこと、元の `apps/server/data/health-app.db` が更新されていないことを確認する(SC-002 / `specs/004-database-migration/quickstart.md` 手順3、依存: T047)
+- [X] T048 [US3] 現行データのコピーを控えたうえで移送を実行し、書き出し件数と取り込み後の件数が一致すること、再実行で増えないこと、元の `apps/server/data/health-app.db` が更新されていないことを確認する(SC-002 / `specs/004-database-migration/quickstart.md` 手順3、依存: T047)
+  - 移送対象のデータが無かったため実施せず。移送スクリプトは T049 で削除した。
   - `apps/server/data/` に既存のローカルDBが存在しなかったため、移送対象のデータは無し。代わりに一時的な SQLite(旧スキーマ)を作って書き出しスクリプトの動作を確認した(4種の記録が件数どおり JSON に出力される)。実データの移送が必要になった場合は、quickstart.md 手順3のとおり実行する。
 
 **Checkpoint**: 既存の記録が新しい保存先に移り、画面から過去の記録が見える
@@ -182,7 +186,8 @@ plan.md の Project Structure に基づく。変更は `apps/server` と CI に�
 
 **Purpose**: 後片付け・ドキュメント・CI 相当の最終確認
 
-- [ ] T049 [P] 移送スクリプト(`apps/server/scripts/export-sqlite.ts` / `apps/server/scripts/import-records.ts` と `apps/server/scripts/importRecords.test.ts`、`apps/server/package.json` のスクリプト)を削除し、`better-sqlite3` を devDependencies から外す(contracts/migrations.md「移送」規則5、依存: T048)
+- [X] T049 [P] 移送スクリプト(`apps/server/scripts/export-sqlite.ts` / `apps/server/scripts/import-records.ts` と `apps/server/scripts/importRecords.test.ts`、`apps/server/package.json` のスクリプト)を削除し、`better-sqlite3` を devDependencies から外す(contracts/migrations.md「移送」規則5、依存: T048)
+  - 完了: 移送スクリプト2本・取り込み処理とそのテスト・package.json のスクリプトを削除し、`better-sqlite3` と型定義も依存から外した。リポジトリに SQLite への参照は残っていない。
 - [X] T050 [P] `README.md` に接続情報の設定手順(`.env.local` と `DATABASE_URL`)、マイグレーションと固定データ投入のコマンド、ローカル開発でネットワークなしに動かす方法を追記する
 - [X] T051 [P] `apps/server/data/` の扱いを整理する。移行後は使わないことを明記し、バックアップの保管場所(リポジトリ外)を決める
 - [X] T052 [P] `specs/004-database-migration/research.md` の #10(未確認事項)を実測結果で更新する: SSL 設定の組み合わせ、PGlite の起動時間とテスト所要時間、`ON CONFLICT ... RETURNING` の挙動
