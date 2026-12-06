@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,14 @@ const NODE_TYPESCRIPT_FLAGS = [
   "--experimental-strip-types",
   "--disable-warning=ExperimentalWarning",
 ];
+
+/**
+ * ドライブレターを小文字にする。Windows で問題が起きる入力を再現するための変換で、
+ * ドライブレターを持たない環境(CI の Linux)では何も変わらない。
+ */
+const toLowercaseDriveLetter = (value: string): string => {
+  return value.replace(/^([A-Za-z]):/, (_match, drive: string) => `${drive.toLowerCase()}:`);
+};
 
 /** 一時ディレクトリに1ファイルだけの vitest プロジェクトを作る。 */
 const createProject = (testSource: string): string => {
@@ -52,21 +60,27 @@ describe("resolveVitestInvocation", () => {
 
   // Windows の小文字のドライブレターが、実体の表記(大文字)に揃うこと。
   // これが揃っていないとランナーが二重に読み込まれる(vitest#10812)。
+  //
+  // 期待値は被テスト関数を通さず realpathSync.native から直接作る。被テスト関数で
+  // 期待値を作ると、正規化が壊れて入力をそのまま返すようになっても期待値も同じように
+  // 壊れ、退行を見逃してしまう。
+  // 作業ディレクトリと CLI の元(このファイルの位置)の両方を小文字にして渡し、
+  // どちらの経路も正規化されることを確かめる(cwd だけでは不十分だったため)。
   it("小文字のドライブレターを実体の表記に正規化する", () => {
-    const lowercased = process
-      .cwd()
-      .replace(/^([A-Z]):/, (_match, drive: string) => `${drive.toLowerCase()}:`);
+    const expectedCwd = realpathSync.native(process.cwd());
+    const expectedCli = realpathSync.native(
+      join(realpathSync.native(scriptDirectory), "../node_modules/vitest/vitest.mjs"),
+    );
 
-    const invocation = resolveVitestInvocation(scriptDirectory, lowercased);
+    const invocation = resolveVitestInvocation(
+      toLowercaseDriveLetter(scriptDirectory),
+      toLowercaseDriveLetter(process.cwd()),
+    );
 
-    expect(invocation.cwd).toBe(realpath(process.cwd()));
-    expect(invocation.cli).toBe(realpath(invocation.cli));
+    expect(invocation.cwd).toBe(expectedCwd);
+    expect(invocation.cli).toBe(expectedCli);
   });
 });
-
-const realpath = (value: string): string => {
-  return resolveVitestInvocation(scriptDirectory, value).cwd;
-};
 
 describe("ラッパー経由の実行", () => {
   it("成功するテストは終了コード0になる", () => {
