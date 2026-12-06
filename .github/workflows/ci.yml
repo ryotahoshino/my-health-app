@@ -46,6 +46,14 @@ jobs:
       - name: Format check
         run: yarn format:check
 
+      # リポジトリ共通の作業スクリプト(テストの起動ラッパー)。
+      # ラッパーがテストの結果を変えていないこと(失敗が終了コードに伝わること)を含む。
+      - name: Typecheck scripts
+        run: yarn typecheck:scripts
+
+      - name: Test scripts
+        run: yarn test:scripts
+
       - name: Typecheck server
         run: yarn workspace @my-health-app/server typecheck
 

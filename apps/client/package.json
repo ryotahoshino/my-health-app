@@ -9,8 +9,8 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning ../../scripts/run-vitest.ts run",
+    "test:watch": "node --experimental-strip-types --disable-warning=ExperimentalWarning ../../scripts/run-vitest.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },

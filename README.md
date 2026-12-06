@@ -163,6 +163,22 @@ corepack yarn lint
 corepack yarn format:check
 ```
 
+```bash
+# テストの起動ラッパー自体の検証(結果を変えていないことの確認)
+corepack yarn test:scripts
+corepack yarn typecheck:scripts
+```
+
+テストは `scripts/run-vitest.ts` 経由で起動する。Windows では、ドライブレターが小文字
+(`c:\...`)のパスから vitest を起動するとランナーが二重に読み込まれ、テストの内容と無関係に
+複数ファイルが起動時エラーになる既知の問題があるため(vitest-dev/vitest#10812)、
+このラッパーで cwd と vitest の CLI のパスを正規化している。`vitest` を直接呼ぶとこの対策が
+効かないので、`test` スクリプト経由で実行する(specs/004-database-migration/research.md #12)。
+
+ラッパーはテストの結果を変えない。終了コードをそのまま返すことを `scripts/run-vitest.test.ts`
+で検証しており(失敗するテスト・例外を投げるテストが0以外で終わること)、CI でも実行する。
+TypeScript のまま Node の型除去機能で動かすため、追加の依存は要らない。
+
 CI(`.github/workflows/ci.yml`)では、上記に加えてtypecheck・buildも実行する。
 
 ## 動作確認
